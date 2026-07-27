@@ -1,0 +1,10 @@
+{
+  "name": "mindmaster",
+  "framework": null,
+  "buildCommand": null,
+  "outputDirectory": ".",
+  "routes": [
+    { "src": "/", "dest": "/index.html" },
+    { "src": "/admin", "dest": "/admin.html" }
+  ]
+}

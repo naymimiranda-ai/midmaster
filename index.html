@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MindMaster — Mapa Mental Profissional com IA</title>
+    <meta name="description" content="Crie mapas mentais profissionais com IA direto no navegador. Salve, organize e exporte seus projetos.">
+    <link rel="stylesheet" href="style.css">
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- PDF.js para leitura de PDFs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Tesseract.js para OCR em imagens -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <!-- Mammoth.js para leitura de DOCX -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <!-- html2canvas para exportação PNG -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <div id="app">
+        <!-- ══════════════ AUTH OVERLAY ══════════════ -->
+        <div id="auth-overlay" class="modal">
+            <div class="modal-content auth-content">
+                <div class="modal-header">
+                    <h2>
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <span id="auth-title-text">Acesse sua Conta</span>
+                    </h2>
+                </div>
+                <div class="modal-body">
+                    <p id="auth-subtitle" style="color: var(--text-secondary); margin-bottom: 20px;">Sincronize seus mapas na nuvem e use a IA sem limites.</p>
+                    <div class="setting-group">
+                        <label>E-mail</label>
+                        <input type="email" id="auth-email" class="ai-input" placeholder="seu@email.com">
+                    </div>
+                    <div class="setting-group">
+                        <label>Senha</label>
+                        <input type="password" id="auth-password" class="ai-input" placeholder="••••••••">
+                    </div>
+                    <div class="auth-buttons-row">
+                        <button class="btn-primary-full" id="btn-auth-submit">Entrar</button>
+                        <button class="btn-secondary-full" id="btn-auth-guest">Continuar sem login</button>
+                    </div>
+                    <div class="auth-toggle-container" style="text-align: center; margin-top: 16px; font-size: 13px;">
+                        <span id="auth-toggle-msg" style="color: var(--text-secondary);">Não tem uma conta?</span>
+                        <a href="#" id="auth-toggle-link" style="color: var(--primary-color); font-weight: 600; text-decoration: none; margin-left: 4px;">Cadastre-se grátis</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="canvas-container">
+            <div id="canvas">
+                <svg id="svg-layer">
+                    <defs>
+                        <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="0" refY="3.5" orientation="auto">
+                            <polygon points="0 0, 10 3.5, 0 7" fill="#cbd5e1" />
+                        </marker>
+                    </defs>
+                </svg>
+                <!-- Nodes will be rendered here -->
+            </div>
+        </div>
+
+        <!-- ══════════════ TOP BAR ══════════════ -->
+        <div class="top-bar">
+            <div class="top-bar-left">
+                <div class="app-logo" title="MindMaster">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"/>
+                        <line x1="12" y1="3" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21"/>
+                        <line x1="3" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21" y2="12"/>
+                        <line x1="5.6" y1="5.6" x2="7.8" y2="7.8"/><line x1="16.2" y1="16.2" x2="18.4" y2="18.4"/>
+                        <line x1="5.6" y1="18.4" x2="7.8" y2="16.2"/><line x1="16.2" y1="7.8" x2="18.4" y2="5.6"/>
+                    </svg>
+                </div>
+                <span class="project-name" id="project-name-display" title="Clique para renomear">Meu Mapa Mental</span>
+                <div class="top-bar-divider"></div>
+                <button class="btn-top" id="btn-library" onclick="window.mindMap.openLibrary()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                    <span>Meus Mapas</span>
+                </button>
+                <button class="btn-top btn-ai" id="btn-ai-generate" onclick="window.mindMap.openAIModal()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 0-4 4v2H6a4 4 0 0 0 0 8h2v2a4 4 0 0 0 8 0v-2h2a4 4 0 0 0 0-8h-2V6a4 4 0 0 0-4-4z"/></svg>
+                    <span>Gerar com IA</span>
+                </button>
+            </div>
+            <div class="top-bar-right">
+                <button class="btn-top" id="btn-import">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Importar</span>
+                </button>
+                <div class="export-dropdown" id="export-dropdown">
+                    <button class="btn-top" id="btn-export">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <span>Exportar</span>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div class="dropdown-menu" id="export-menu">
+                        <button class="dropdown-item" id="export-json">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                            Exportar JSON
+                        </button>
+                        <button class="dropdown-item" id="export-png">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                            Exportar PNG
+                        </button>
+                        <button class="dropdown-item" id="export-copy-png">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            Copiar Imagem
+                        </button>
+                    </div>
+                </div>
+                <div class="top-bar-divider"></div>
+                <button class="btn-top btn-logout" id="btn-logout" style="display:none;" onclick="window.mindMap.signOut()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                </button>
+                <button class="btn-top btn-save" id="btn-save-project" onclick="window.mindMap.saveCurrentProject()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                    <span>Salvar</span>
+                </button>
+            </div>
+            <input type="file" id="import-input" accept=".json" style="display: none;">
+            <input type="file" id="ai-file-input" accept=".txt,.pdf,.docx,.png,.jpg,.jpeg" style="display: none;">
+        </div>
+
+        <!-- ══════════════ SIDE PANEL ══════════════ -->
+        <div id="side-panel">
+            <div class="panel-header">
+                <h3>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="2.5"/><path d="M17 2h4v4"/><path d="M15 8l6-6"/><circle cx="8.5" cy="13.5" r="2.5"/><path d="M7 18H3v-4"/><path d="M9 12l-6 6"/></svg>
+                    Personalizar Nó
+                </h3>
+                <button class="close-panel" id="close-panel">&times;</button>
+            </div>
+            
+            <div class="panel-scroll">
+                <div class="setting-group">
+                    <label>Cor do Balão</label>
+                    <div class="color-grid" id="bg-color-grid"></div>
+                    <div class="custom-color-row">
+                        <input type="color" id="bg-color-picker">
+                        <span style="font-size: 12px; color: var(--text-muted);">Personalizada</span>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <label>Cor do Texto</label>
+                    <div class="color-grid" id="text-color-grid"></div>
+                </div>
+
+                <div class="setting-group">
+                    <label>Estilo do Balão</label>
+                    <div class="button-row">
+                        <button class="style-btn" data-shape="rect">
+                            <div class="icon-box rect-icon"></div> Quadrado
+                        </button>
+                        <button class="style-btn" data-shape="round">
+                            <div class="icon-box round-icon"></div> Redondo
+                        </button>
+                        <button class="style-btn" data-shape="pill">
+                            <div class="icon-box pill-icon"></div> Pílula
+                        </button>
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <label>Borda (Cor & Espessura)</label>
+                    <div class="custom-color-row">
+                        <input type="color" id="border-color-picker">
+                        <input type="range" id="border-width-range" min="0" max="10" value="1">
+                    </div>
+                </div>
+
+                <div class="setting-group">
+                    <label>Linha de Conexão</label>
+                    <div class="custom-color-row">
+                        <input type="color" id="line-color-picker">
+                        <input type="range" id="line-width-range" min="1" max="10" value="2">
+                    </div>
+                    <div class="button-row" style="margin-top: 8px; grid-template-columns: 1fr 1fr;">
+                        <button class="style-btn" data-line-type="straight">Reta</button>
+                        <button class="style-btn" data-line-type="curved">Curva</button>
+                    </div>
+                </div>
+
+                <div class="setting-group" style="margin-top: 24px; border-top: 1px solid var(--glass-border); padding-top: 20px;">
+                    <label style="color: var(--primary-color); display: flex; align-items: center; gap: 6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                        Inteligência Artificial
+                    </label>
+                    <button class="btn-primary-full" id="btn-expand-ai" style="margin-top: 12px;">
+                        Gerar Subtópicos
+                    </button>
+                    <p style="font-size: 11px; color: var(--text-muted); margin-top: 8px; line-height: 1.4;">Analisa o texto deste nó e cria conexões inteligentes automaticamente.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══════════════ FOOTER STATUS BAR ══════════════ -->
+        <div class="status-bar">
+            <div class="status-bar-left">
+                <span class="status-item" id="node-count">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>
+                    0 nós
+                </span>
+                <span class="status-item" id="zoom-indicator">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    100%
+                </span>
+            </div>
+            <div class="status-bar-right">
+                <button class="control-btn" id="btn-recenter" title="Centralizar vista">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+                    Centralizar
+                </button>
+                <button class="control-btn danger" id="btn-clear" onclick="window.mindMap.clearAll()" title="Limpar mapa atual">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    Limpar
+                </button>
+            </div>
+        </div>
+
+        <!-- ══════════════ TOAST NOTIFICATIONS ══════════════ -->
+        <div id="toast-container"></div>
+    </div>
+
+    <!-- ══════════════ MODAL — BIBLIOTECA DE MAPAS ══════════════ -->
+    <div id="modal-library" class="modal">
+        <div class="modal-content modal-library-content">
+            <div class="modal-header">
+                <h2>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                    Meus Mapas
+                </h2>
+                <button class="close-modal" id="close-library">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-actions-top">
+                    <div class="search-row">
+                        <div class="search-input-wrap">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="text" id="library-search" class="ai-input" placeholder="Buscar mapas...">
+                        </div>
+                        <select id="library-category-filter" class="ai-input" style="width:auto;min-width:140px;">
+                            <option value="">Todas categorias</option>
+                        </select>
+                    </div>
+                    <button class="btn-new-map" id="btn-new-map">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Novo Mapa Mental
+                    </button>
+                </div>
+                <div id="maps-list" class="maps-grid">
+                    <!-- Lista de mapas será gerada aqui -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════ MODAL — IA GENERATOR ══════════════ -->
+    <div id="modal-ai" class="modal">
+        <div class="modal-content modal-ai-content">
+            <div class="modal-header">
+                <h2>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 0-4 4v2H6a4 4 0 0 0 0 8h2v2a4 4 0 0 0 8 0v-2h2a4 4 0 0 0 0-8h-2V6a4 4 0 0 0-4-4z"/></svg>
+                    Gerar Mapa com IA
+                </h2>
+                <button class="close-modal" id="close-ai-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="setting-group">
+                    <label>Escolha a fonte do conteúdo</label>
+                    <div class="ai-options-grid">
+                        <button class="ai-option-btn" onclick="window.mindMap.aiFromText()">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                            <span>Digitar Texto</span>
+                            <small>Cole ou digite qualquer conteúdo</small>
+                        </button>
+                        <button class="ai-option-btn" onclick="document.getElementById('ai-file-input').click()">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <span>Upload Arquivo</span>
+                            <small>.txt .pdf .docx .png .jpg</small>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════ MODAL — TEXTO IA ══════════════ -->
+    <div id="modal-ai-text" class="modal">
+        <div class="modal-content modal-ai-content">
+            <div class="modal-header">
+                <h2>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    Digite o Conteúdo
+                </h2>
+                <button class="close-modal" onclick="document.getElementById('modal-ai-text').classList.remove('active')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="setting-group">
+                    <label>Cole ou digite o texto para transformar em mapa mental</label>
+                    <textarea id="ai-text-input" class="ai-textarea" rows="8" placeholder="Ex: Marketing Digital é o conjunto de estratégias realizadas online para promover marcas, produtos e serviços..."></textarea>
+                </div>
+                <button class="btn-primary-full" id="btn-generate-from-text">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 0 0-4 4v2H6a4 4 0 0 0 0 8h2v2a4 4 0 0 0 8 0v-2h2a4 4 0 0 0 0-8h-2V6a4 4 0 0 0-4-4z"/></svg>
+                    Gerar Mapa Mental com IA
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════ LOADING OVERLAY ══════════════ -->
+    <div id="loading-overlay" class="loading-overlay">
+        <div class="loading-card">
+            <div class="loading-spinner"></div>
+            <h3 id="loading-title">Processando...</h3>
+            <p id="loading-message">Extraindo conteúdo do arquivo</p>
+            <div class="loading-progress-bar">
+                <div class="loading-progress-fill" id="loading-progress"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
