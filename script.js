@@ -47,7 +47,7 @@ class MindMap {
         ];
 
         // ─── Chave da API (OpenRouter) ───
-        this.OPENROUTER_KEY = 'SUA_CHAVE_OPENROUTER_AQUI'; // Substitua pela sua chave real
+        this.OPENROUTER_KEY = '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';
 
         // Gerenciamento de Projetos
         this.projects = [];
